@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Flappy Bird - Custom Edition</title>
+    <meta name="description" content="A custom Flappy Bird style browser game with personalized player character and obstacles.">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* ===== RESET & BASE ===== */
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0a1a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        /* ===== GAME CONTAINER ===== */
+        #game-container {
+            position: relative;
+            width: 420px;
+            height: 680px;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow:
+                0 0 60px rgba(99, 102, 241, 0.3),
+                0 0 120px rgba(99, 102, 241, 0.1),
+                inset 0 0 60px rgba(0, 0, 0, 0.2);
+            border: 2px solid rgba(99, 102, 241, 0.3);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* ===== OVERLAY SCREENS ===== */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(5, 5, 20, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            z-index: 10;
+            transition: opacity 0.4s ease;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* ===== START SCREEN ===== */
+        #start-screen .game-title {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 22px;
+            color: #fff;
+            text-align: center;
+            line-height: 1.8;
+            text-shadow:
+                0 0 20px rgba(99, 102, 241, 0.8),
+                0 0 40px rgba(99, 102, 241, 0.4);
+            margin-bottom: 12px;
+        }
+
+        #start-screen .game-subtitle {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-bottom: 50px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+        }
+
+        .bird-preview {
+            width: 120px;
+            height: 120px;
+            border-radius: 16px;
+            border: 3px solid rgba(99, 102, 241, 0.6);
+            box-shadow: 0 0 30px rgba(99, 102, 241, 0.4);
+            margin-bottom: 40px;
+            animation: float 2.5s ease-in-out infinite;
+            object-fit: cover;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+
+        /* ===== BUTTONS ===== */
+        .game-btn {
+            font-family: 'Inter', sans-serif;
+            font-weight: 700;
+            font-size: 16px;
+            padding: 16px 48px;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: #fff;
+            box-shadow:
+                0 4px 20px rgba(99, 102, 241, 0.4),
+                0 0 40px rgba(99, 102, 241, 0.1);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px) scale(1.03);
+            box-shadow:
+                0 8px 30px rgba(99, 102, 241, 0.5),
+                0 0 60px rgba(99, 102, 241, 0.2);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0) scale(0.98);
+        }
+
+        .controls-hint {
+            margin-top: 30px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.35);
+            text-align: center;
+            line-height: 1.8;
+        }
+
+        .controls-hint kbd {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 5px;
+            padding: 2px 8px;
+            font-family: 'Inter', sans-serif;
+            font-size: 11px;
+        }
+
+        /* ===== GAME OVER SCREEN ===== */
+        #gameover-screen .gameover-title {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 28px;
+            color: #ef4444;
+            text-shadow:
+                0 0 20px rgba(239, 68, 68, 0.6),
+                0 0 40px rgba(239, 68, 68, 0.3);
+            margin-bottom: 40px;
+            animation: pulse-text 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse-text {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .score-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 28px 50px;
+            margin-bottom: 40px;
+            text-align: center;
+            backdrop-filter: blur(8px);
+        }
+
+        .score-card .label {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.45);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-bottom: 8px;
+        }
+
+        .score-card .score-value {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 36px;
+            color: #fff;
+            text-shadow: 0 0 15px rgba(99, 102, 241, 0.5);
+        }
+
+        .score-card .high-score {
+            margin-top: 18px;
+            padding-top: 18px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .score-card .high-score .score-value {
+            font-size: 20px;
+            color: #fbbf24;
+            text-shadow: 0 0 15px rgba(251, 191, 36, 0.4);
+        }
+
+        .new-best {
+            display: inline-block;
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+            color: #000;
+            font-size: 10px;
+            font-weight: 900;
+            padding: 3px 10px;
+            border-radius: 20px;
+            margin-left: 10px;
+            animation: bounce-badge 0.6s ease-in-out infinite alternate;
+        }
+
+        @keyframes bounce-badge {
+            from { transform: scale(1); }
+            to { transform: scale(1.12); }
+        }
+
+        /* ===== IN-GAME SCORE HUD ===== */
+        #score-hud {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-family: 'Press Start 2P', monospace;
+            font-size: 32px;
+            color: #fff;
+            text-shadow:
+                2px 2px 0 rgba(0, 0, 0, 0.5),
+                0 0 20px rgba(99, 102, 241, 0.5);
+            z-index: 5;
+            pointer-events: none;
+            transition: transform 0.15s ease;
+        }
+
+        #score-hud.pop {
+            transform: translateX(-50%) scale(1.3);
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 480px) {
+            #game-container {
+                width: 100vw;
+                height: 100vh;
+                border-radius: 0;
+                border: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- In-Game Score -->
+    <div id="score-hud" class="hidden">0</div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="overlay">
+        <img src="assets/image1.jpeg" alt="Player" class="bird-preview" id="preview-img">
+        <div class="game-title">FLAPPY<br>BIRD</div>
+        <div class="game-subtitle">Custom Edition</div>
+        <button id="start-btn" class="game-btn btn-primary">Start Game</button>
+        <div class="controls-hint">
+            Press <kbd>SPACE</kbd> or <kbd>TAP</kbd> to fly
+        </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameover-screen" class="overlay hidden">
+        <div class="gameover-title">GAME OVER</div>
+        <div class="score-card">
+            <div class="label">Score</div>
+            <div class="score-value" id="final-score">0</div>
+            <div class="high-score">
+                <div class="label">Best</div>
+                <div class="score-value" id="best-score">0</div>
+            </div>
+        </div>
+        <button id="restart-btn" class="game-btn btn-primary">Play Again</button>
+        <div class="controls-hint">
+            Press <kbd>SPACE</kbd> to restart
+        </div>
+    </div>
+</div>
+
+<script>
+// =============================================================================
+// FLAPPY BIRD - CUSTOM EDITION
+// =============================================================================
+// Replace these asset files in the /assets folder:
+//   - assets/player.png  → Your photo (square recommended, ~100x100+)
+//   - assets/pipe.png    → Obstacle image (tall rectangle, ~80x400+)
+//   - assets/hit.mp3     → Collision sound effect
+//   - assets/bg-music.mp3→ Background music (optional)
+// =============================================================================
+
+(function () {
+    'use strict';
+
+    // =========================================================================
+    // CONFIGURATION
+    // =========================================================================
+    const CONFIG = {
+        // Canvas dimensions (internal resolution)
+        WIDTH: 420,
+        HEIGHT: 680,
+
+        // Player settings
+        PLAYER_SIZE: 75,          // Size of player image (width & height)
+        GRAVITY: 0.45,            // Gravity acceleration per frame
+        JUMP_FORCE: -7.5,         // Upward velocity on jump
+        MAX_FALL_SPEED: 10,       // Terminal velocity
+        ROTATION_SPEED: 3,        // How fast the player rotates (degrees/frame)
+        MAX_ROTATION_UP: -25,     // Max upward tilt (degrees)
+        MAX_ROTATION_DOWN: 70,    // Max downward tilt (degrees)
+
+        // Obstacle (pipe) settings
+        PIPE_WIDTH: 70,           // Width of each pipe
+        PIPE_GAP: 175,            // Vertical gap between top and bottom pipes
+        PIPE_SPEED: 2.8,          // Horizontal speed of pipes
+        PIPE_SPAWN_INTERVAL: 1600,// Milliseconds between pipe spawns
+        PIPE_MIN_HEIGHT: 60,      // Minimum pipe height from top/bottom
+
+        // Background settings
+        BG_SCROLL_SPEED: 0.8,     // Background parallax scroll speed
+        GROUND_HEIGHT: 0,         // No ground section, full play area
+
+        // Colors (gradient sky background)
+        SKY_TOP: '#0f0c29',
+        SKY_MID: '#302b63',
+        SKY_BOT: '#24243e',
+
+        // Star particles
+        STAR_COUNT: 60,
+    };
+
+    // =========================================================================
+    // DOM REFERENCES
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const startScreen = document.getElementById('start-screen');
+    const gameoverScreen = document.getElementById('gameover-screen');
+    const startBtn = document.getElementById('start-btn');
+    const restartBtn = document.getElementById('restart-btn');
+    const scoreHud = document.getElementById('score-hud');
+    const finalScoreEl = document.getElementById('final-score');
+    const bestScoreEl = document.getElementById('best-score');
+    const previewImg = document.getElementById('preview-img');
+
+    // Set canvas internal resolution
+    canvas.width = CONFIG.WIDTH;
+    canvas.height = CONFIG.HEIGHT;
+
+    // =========================================================================
+    // ASSET LOADING
+    // =========================================================================
+
+    /**
+     * Load an image from a given source path.
+     * Returns a promise that resolves to the loaded Image object.
+     */
+    function loadImage(src) {
+        return new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => {
+                console.warn(`Could not load image: ${src}. Using fallback.`);
+                resolve(null);
+            };
+            img.src = src;
+        });
+    }
+
+    /**
+     * Load an audio file from a given source path.
+     * Returns the Audio object (may fail silently).
+     */
+    function loadAudio(src) {
+        const audio = new Audio(src);
+        audio.preload = 'auto';
+        return audio;
+    }
+
+    // Asset holders
+    let playerImg = null;
+    let collisionImg = null;  // Image shown on collision (image2)
+    let pipeImg = null;
+    let hitSound = null;
+    let bgMusic = null;
+
+    /**
+     * Initialize all assets.
+     */
+    async function loadAssets() {
+        playerImg = await loadImage('assets/image1.jpeg');      // Normal player image
+        collisionImg = await loadImage('assets/image2.jpeg');   // Shown on collision
+        pipeImg = await loadImage('assets/pipe.png');
+        hitSound = loadAudio('assets/collision.mpeg');
+        bgMusic = loadAudio('assets/background.mpeg');
+
+        if (bgMusic) {
+            bgMusic.loop = true;
+            bgMusic.volume = 0.3;
+        }
+
+        // Use loaded player image for preview, or keep default
+        if (playerImg) {
+            previewImg.src = playerImg.src;
+        }
+    }
+
+    // =========================================================================
+    // GAME STATE
+    // =========================================================================
+
+    // Game state enum
+    const STATE = {
+        START: 'start',
+        PLAYING: 'playing',
+        GAMEOVER: 'gameover',
+    };
+
+    let gameState = STATE.START;
+    let score = 0;
+    let highScore = parseInt(localStorage.getItem('flappy-highscore')) || 0;
+    let lastPipeSpawn = 0;
+    let animationId = null;
+    let hitPlayed = false; // Ensure collision sound plays only once
+
+    // =========================================================================
+    // PLAYER OBJECT
+    // =========================================================================
+
+    const player = {
+        x: 0,
+        y: 0,
+        vy: 0,          // Vertical velocity
+        rotation: 0,     // Current rotation in degrees
+        size: CONFIG.PLAYER_SIZE,
+
+        /** Reset player position to starting point */
+        reset() {
+            this.x = CONFIG.WIDTH * 0.25;
+            this.y = CONFIG.HEIGHT * 0.45;
+            this.vy = 0;
+            this.rotation = 0;
+        },
+
+        /** Apply jump force */
+        jump() {
+            this.vy = CONFIG.JUMP_FORCE;
+        },
+
+        /** Update player physics each frame */
+        update() {
+            // Apply gravity
+            this.vy += CONFIG.GRAVITY;
+            if (this.vy > CONFIG.MAX_FALL_SPEED) {
+                this.vy = CONFIG.MAX_FALL_SPEED;
+            }
+            this.y += this.vy;
+
+            // Update rotation based on velocity
+            if (this.vy < 0) {
+                // Going up: tilt upward
+                this.rotation = Math.max(this.rotation - CONFIG.ROTATION_SPEED * 1.5, CONFIG.MAX_ROTATION_UP);
+            } else {
+                // Falling: tilt downward
+                this.rotation = Math.min(this.rotation + CONFIG.ROTATION_SPEED, CONFIG.MAX_ROTATION_DOWN);
+            }
+
+            // Prevent going above the screen
+            if (this.y - this.size / 2 < 0) {
+                this.y = this.size / 2;
+                this.vy = 0;
+            }
+
+            // Check if player hit the bottom
+            if (this.y + this.size / 2 > CONFIG.HEIGHT) {
+                this.y = CONFIG.HEIGHT - this.size / 2;
+                return true; // Hit ground
+            }
+
+            return false;
+        },
+
+        /** Draw the player on canvas */
+        draw() {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.rotate((this.rotation * Math.PI) / 180);
+
+            // Pick which image to show: image2 on collision, image1 normally
+            const currentImg = (gameState === STATE.GAMEOVER && collisionImg) ? collisionImg : playerImg;
+            const half = this.size / 2;
+
+            if (currentImg) {
+                // Clip to circle
+                ctx.beginPath();
+                ctx.arc(0, 0, half, 0, Math.PI * 2);
+                ctx.closePath();
+                ctx.clip();
+
+                // Draw the image filling the full area
+                ctx.drawImage(
+                    currentImg,
+                    -half,
+                    -half,
+                    this.size,
+                    this.size
+                );
+            } else {
+                // Fallback: draw a gradient circle
+                const grad = ctx.createRadialGradient(0, 0, 5, 0, 0, half);
+                grad.addColorStop(0, '#a78bfa');
+                grad.addColorStop(1, '#6366f1');
+                ctx.beginPath();
+                ctx.arc(0, 0, half, 0, Math.PI * 2);
+                ctx.fillStyle = grad;
+                ctx.fill();
+
+                // Eye
+                ctx.beginPath();
+                ctx.arc(12, -8, 8, 0, Math.PI * 2);
+                ctx.fillStyle = '#fff';
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(14, -8, 4, 0, Math.PI * 2);
+                ctx.fillStyle = '#1e1b4b';
+                ctx.fill();
+            }
+
+            // Circular glow border around player
+            ctx.restore();
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.beginPath();
+            ctx.arc(0, 0, half + 4, 0, Math.PI * 2);
+            // Red glow on collision, purple normally
+            ctx.strokeStyle = (gameState === STATE.GAMEOVER)
+                ? 'rgba(239, 68, 68, 0.6)'
+                : 'rgba(99, 102, 241, 0.4)';
+            ctx.lineWidth = 2.5;
+            ctx.shadowColor = (gameState === STATE.GAMEOVER)
+                ? 'rgba(239, 68, 68, 0.5)'
+                : 'rgba(99, 102, 241, 0.5)';
+            ctx.shadowBlur = 15;
+            ctx.stroke();
+            ctx.restore();
+        },
+
+        /** Get bounding box for collision (slightly smaller for fairness) */
+        getBounds() {
+            const margin = 6; // Forgiveness margin
+            return {
+                x: this.x - this.size / 2 + margin,
+                y: this.y - this.size / 2 + margin,
+                w: this.size - margin * 2,
+                h: this.size - margin * 2,
+            };
+        },
+    };
+
+    // =========================================================================
+    // PIPES (OBSTACLES)
+    // =========================================================================
+
+    let pipes = [];
+
+    /**
+     * Create a new pipe pair with randomized gap position.
+     */
+    function spawnPipe() {
+        const minTop = CONFIG.PIPE_MIN_HEIGHT;
+        const maxTop = CONFIG.HEIGHT - CONFIG.PIPE_GAP - CONFIG.PIPE_MIN_HEIGHT;
+        const topHeight = Math.random() * (maxTop - minTop) + minTop;
+
+        pipes.push({
+            x: CONFIG.WIDTH + 10,
+            topHeight: topHeight,
+            bottomY: topHeight + CONFIG.PIPE_GAP,
+            width: CONFIG.PIPE_WIDTH,
+            passed: false,  // Whether the player has passed this pipe
+        });
+    }
+
+    /**
+     * Update all pipes (move left, remove off-screen).
+     */
+    function updatePipes() {
+        for (let i = pipes.length - 1; i >= 0; i--) {
+            const pipe = pipes[i];
+            pipe.x -= CONFIG.PIPE_SPEED;
+
+            // Check if player passed this pipe (score increment)
+            if (!pipe.passed && pipe.x + pipe.width < player.x) {
+                pipe.passed = true;
+                score++;
+                scoreHud.textContent = score;
+
+                // Score pop animation
+                scoreHud.classList.add('pop');
+                setTimeout(() => scoreHud.classList.remove('pop'), 150);
+            }
+
+            // Remove off-screen pipes
+            if (pipe.x + pipe.width < -10) {
+                pipes.splice(i, 1);
+            }
+        }
+    }
+
+    /**
+     * Draw a single pipe (top or bottom segment).
+     */
+    function drawPipeSegment(x, y, width, height, isTop) {
+        if (pipeImg) {
+            // Draw custom pipe image
+            ctx.save();
+            if (isTop) {
+                // Flip image vertically for top pipe
+                ctx.translate(x, y + height);
+                ctx.scale(1, -1);
+                ctx.drawImage(pipeImg, 0, 0, width, height);
+            } else {
+                ctx.drawImage(pipeImg, x, y, width, height);
+            }
+            ctx.restore();
+        } else {
+            // Fallback: draw stylized pipe rectangles
+            const grad = ctx.createLinearGradient(x, 0, x + width, 0);
+            grad.addColorStop(0, '#4338ca');
+            grad.addColorStop(0.3, '#6366f1');
+            grad.addColorStop(0.7, '#6366f1');
+            grad.addColorStop(1, '#3730a3');
+            ctx.fillStyle = grad;
+            ctx.fillRect(x, y, width, height);
+
+            // Pipe cap
+            const capHeight = 12;
+            const capOverhang = 6;
+            const capGrad = ctx.createLinearGradient(x - capOverhang, 0, x + width + capOverhang, 0);
+            capGrad.addColorStop(0, '#5b21b6');
+            capGrad.addColorStop(0.5, '#8b5cf6');
+            capGrad.addColorStop(1, '#4c1d95');
+            ctx.fillStyle = capGrad;
+
+            if (isTop) {
+                ctx.fillRect(x - capOverhang, y + height - capHeight, width + capOverhang * 2, capHeight);
+            } else {
+                ctx.fillRect(x - capOverhang, y, width + capOverhang * 2, capHeight);
+            }
+
+            // Pipe border
+            ctx.strokeStyle = 'rgba(139, 92, 246, 0.4)';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(x, y, width, height);
+
+            // Inner highlight
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+            ctx.fillRect(x + 8, y, 6, height);
+        }
+    }
+
+    /**
+     * Draw all pipes on screen.
+     */
+    function drawPipes() {
+        pipes.forEach((pipe) => {
+            // Top pipe: from y=0 down to topHeight
+            drawPipeSegment(pipe.x, 0, pipe.width, pipe.topHeight, true);
+            // Bottom pipe: from bottomY down to canvas bottom
+            const bottomHeight = CONFIG.HEIGHT - pipe.bottomY;
+            drawPipeSegment(pipe.x, pipe.bottomY, pipe.width, bottomHeight, false);
+        });
+    }
+
+    // =========================================================================
+    // COLLISION DETECTION
+    // =========================================================================
+
+    /**
+     * Check if two rectangles overlap (AABB collision).
+     */
+    function rectsOverlap(a, b) {
+        return (
+            a.x < b.x + b.w &&
+            a.x + a.w > b.x &&
+            a.y < b.y + b.h &&
+            a.y + a.h > b.y
+        );
+    }
+
+    /**
+     * Check if the player collides with any pipe.
+     */
+    function checkCollision() {
+        const pb = player.getBounds();
+
+        for (const pipe of pipes) {
+            // Top pipe bounds
+            const topBounds = {
+                x: pipe.x,
+                y: 0,
+                w: pipe.width,
+                h: pipe.topHeight,
+            };
+
+            // Bottom pipe bounds
+            const bottomBounds = {
+                x: pipe.x,
+                y: pipe.bottomY,
+                w: pipe.width,
+                h: CONFIG.HEIGHT - pipe.bottomY,
+            };
+
+            if (rectsOverlap(pb, topBounds) || rectsOverlap(pb, bottomBounds)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // =========================================================================
+    // BACKGROUND & VISUAL EFFECTS
+    // =========================================================================
+
+    // Stars for parallax background
+    let stars = [];
+
+    /**
+     * Initialize stars for the background.
+     */
+    function initStars() {
+        stars = [];
+        for (let i = 0; i < CONFIG.STAR_COUNT; i++) {
+            stars.push({
+                x: Math.random() * CONFIG.WIDTH,
+                y: Math.random() * CONFIG.HEIGHT,
+                size: Math.random() * 2 + 0.5,
+                speed: Math.random() * 0.5 + 0.2,
+                alpha: Math.random() * 0.7 + 0.3,
+            });
+        }
+    }
+
+    // Background scroll offset
+    let bgOffset = 0;
+
+    /**
+     * Draw the scrolling gradient background with stars.
+     */
+    function drawBackground() {
+        // Sky gradient
+        const grad = ctx.createLinearGradient(0, 0, 0, CONFIG.HEIGHT);
+        grad.addColorStop(0, CONFIG.SKY_TOP);
+        grad.addColorStop(0.5, CONFIG.SKY_MID);
+        grad.addColorStop(1, CONFIG.SKY_BOT);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+
+        // Scrolling stars
+        if (gameState === STATE.PLAYING) {
+            bgOffset += CONFIG.BG_SCROLL_SPEED;
+        }
+
+        stars.forEach((star) => {
+            const drawX = ((star.x - bgOffset * star.speed) % CONFIG.WIDTH + CONFIG.WIDTH) % CONFIG.WIDTH;
+            ctx.beginPath();
+            ctx.arc(drawX, star.y, star.size, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha})`;
+            ctx.fill();
+        });
+
+        // Subtle ground line
+        ctx.fillStyle = 'rgba(99, 102, 241, 0.15)';
+        ctx.fillRect(0, CONFIG.HEIGHT - 2, CONFIG.WIDTH, 2);
+    }
+
+    /**
+     * Draw decorative floating particles for extra visual flair.
+     */
+    let particles = [];
+
+    function spawnParticle() {
+        if (particles.length < 15) {
+            particles.push({
+                x: CONFIG.WIDTH + 10,
+                y: Math.random() * CONFIG.HEIGHT,
+                size: Math.random() * 3 + 1,
+                speed: Math.random() * 1.5 + 0.5,
+                alpha: Math.random() * 0.2 + 0.05,
+            });
+        }
+    }
+
+    function updateAndDrawParticles() {
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x -= p.speed;
+            if (p.x < -10) {
+                particles.splice(i, 1);
+                continue;
+            }
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(139, 92, 246, ${p.alpha})`;
+            ctx.fill();
+        }
+    }
+
+    // =========================================================================
+    // AUDIO MANAGEMENT
+    // =========================================================================
+
+    /**
+     * Play the collision sound effect (once per game over).
+     */
+    function playHitSound() {
+        if (hitSound && !hitPlayed) {
+            hitPlayed = true;
+            hitSound.currentTime = 0;
+            hitSound.play().catch(() => {
+                // Audio play may fail due to browser autoplay policies
+            });
+        }
+    }
+
+    /**
+     * Start background music (if available).
+     */
+    function startBgMusic() {
+        if (bgMusic) {
+            bgMusic.currentTime = 0;
+            bgMusic.play().catch(() => {
+                // Autoplay might be blocked
+            });
+        }
+    }
+
+    /**
+     * Stop background music.
+     */
+    function stopBgMusic() {
+        if (bgMusic) {
+            bgMusic.pause();
+            bgMusic.currentTime = 0;
+        }
+    }
+
+    // =========================================================================
+    // SCREEN FLASH EFFECT
+    // =========================================================================
+
+    let flashAlpha = 0;
+
+    function triggerFlash() {
+        flashAlpha = 0.6;
+    }
+
+    function drawFlash() {
+        if (flashAlpha > 0) {
+            ctx.fillStyle = `rgba(239, 68, 68, ${flashAlpha})`;
+            ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+            flashAlpha -= 0.03;
+            if (flashAlpha < 0) flashAlpha = 0;
+        }
+    }
+
+    // =========================================================================
+    // GAME LOOP
+    // =========================================================================
+
+    let lastTime = 0;
+    let pipeTimer = 0;
+
+    /**
+     * Main game loop using requestAnimationFrame.
+     */
+    function gameLoop(timestamp) {
+        // Delta time calculation (capped for tab-switching)
+        const dt = Math.min(timestamp - lastTime, 33);
+        lastTime = timestamp;
+
+        // Clear canvas
+        ctx.clearRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+
+        // Draw background
+        drawBackground();
+
+        if (gameState === STATE.PLAYING) {
+            // Spawn particles
+            if (Math.random() < 0.1) spawnParticle();
+
+            // Pipe spawning timer
+            pipeTimer += dt;
+            if (pipeTimer >= CONFIG.PIPE_SPAWN_INTERVAL) {
+                spawnPipe();
+                pipeTimer = 0;
+            }
+
+            // Update game objects
+            updatePipes();
+            const hitGround = player.update();
+
+            // Check collisions
+            if (hitGround || checkCollision()) {
+                triggerGameOver();
+            }
+        }
+
+        // Draw game objects (always draw pipes and player for visual continuity)
+        drawPipes();
+        updateAndDrawParticles();
+
+        if (gameState !== STATE.START) {
+            player.draw();
+        }
+
+        // Flash effect overlay
+        drawFlash();
+
+        // Continue loop
+        animationId = requestAnimationFrame(gameLoop);
+    }
+
+    // =========================================================================
+    // GAME STATE MANAGEMENT
+    // =========================================================================
+
+    /**
+     * Start a new game.
+     */
+    function startGame() {
+        // Reset state
+        gameState = STATE.PLAYING;
+        score = 0;
+        pipes = [];
+        particles = [];
+        pipeTimer = 0;
+        hitPlayed = false;
+        flashAlpha = 0;
+        bgOffset = 0;
+
+        player.reset();
+
+        // Update UI
+        scoreHud.textContent = '0';
+        scoreHud.classList.remove('hidden');
+        startScreen.classList.add('hidden');
+        gameoverScreen.classList.add('hidden');
+
+        // Start audio
+        startBgMusic();
+    }
+
+    /**
+     * Handle game over state.
+     */
+    function triggerGameOver() {
+        gameState = STATE.GAMEOVER;
+
+        // Play collision sound
+        playHitSound();
+        triggerFlash();
+
+        // Stop music
+        stopBgMusic();
+
+        // Update high score
+        let isNewBest = false;
+        if (score > highScore) {
+            highScore = score;
+            localStorage.setItem('flappy-highscore', highScore);
+            isNewBest = true;
+        }
+
+        // Show game over screen with slight delay for flash effect
+        setTimeout(() => {
+            finalScoreEl.textContent = score;
+            bestScoreEl.innerHTML = highScore + (isNewBest ? '<span class="new-best">NEW!</span>' : '');
+            gameoverScreen.classList.remove('hidden');
+            scoreHud.classList.add('hidden');
+        }, 400);
+    }
+
+    /**
+     * Handle player input (jump).
+     */
+    function handleInput(e) {
+        // Prevent default for space key
+        if (e && e.type === 'keydown' && e.code === 'Space') {
+            e.preventDefault();
+        }
+
+        if (gameState === STATE.PLAYING) {
+            player.jump();
+        } else if (gameState === STATE.GAMEOVER) {
+            // Allow restarting with space after a brief delay
+            if (e && (e.code === 'Space' || e.type === 'click' || e.type === 'touchstart')) {
+                // Check if game over screen is visible
+                if (!gameoverScreen.classList.contains('hidden')) {
+                    startGame();
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+
+    // Keyboard input
+    document.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+            handleInput(e);
+        }
+    });
+
+    // Mouse click on canvas
+    canvas.addEventListener('click', (e) => {
+        if (gameState === STATE.PLAYING) {
+            handleInput(e);
+        }
+    });
+
+    // Touch support for mobile
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (gameState === STATE.PLAYING) {
+            handleInput(e);
+        }
+    }, { passive: false });
+
+    // Start button
+    startBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        startGame();
+    });
+
+    // Restart button
+    restartBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        startGame();
+    });
+
+    // =========================================================================
+    // INITIALIZATION
+    // =========================================================================
+
+    /**
+     * Initialize the game: load assets, set up stars, start loop.
+     */
+    async function init() {
+        await loadAssets();
+        initStars();
+
+        // Display cached high score
+        bestScoreEl.textContent = highScore;
+
+        // Start the render loop (stays on start screen until user clicks Start)
+        lastTime = performance.now();
+        animationId = requestAnimationFrame(gameLoop);
+    }
+
+    // Launch the game
+    init();
+
+})();
+</script>
+
+</body>
+</html>
